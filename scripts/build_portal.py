@@ -2844,8 +2844,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 name: "基线耗时",
                 type: "bar",
                 barMaxWidth: 26,
-                itemStyle: { color: COLORS.zincDark, borderColor: "#52525B", borderWidth: 1, borderRadius: [2, 2, 0, 0] },
-                label: { show: true, position: "top", color: COLORS.zincLight, fontSize: 10.5, formatter: function (p) { return Number(p.value).toFixed(2) + "s"; } },
+                itemStyle: { color: "#3B82F6", borderColor: "#60A5FA", borderWidth: 1, borderRadius: [2, 2, 0, 0] },
+                label: { show: true, position: "top", color: "#93C5FD", fontSize: 10.5, formatter: function (p) { return Number(p.value).toFixed(2) + "s"; } },
                 data: groups.map(function (g) { return g.baseline ? g.baseline.elapsed_sec : 0; })
               },
               {
