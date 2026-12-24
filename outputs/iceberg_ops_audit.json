@@ -1,0 +1,123 @@
+{
+  "snapshots": [
+    {
+      "snapshot_id": 4949232103905049449,
+      "operation": "append",
+      "committed_at": "2026-12-24T22:32:29.971000",
+      "added_records": 2859243,
+      "total_records": 2859243,
+      "note": "incremental_merge_2024-01"
+    },
+    {
+      "snapshot_id": 4902211805960949489,
+      "operation": "append",
+      "committed_at": "2026-12-24T22:33:31.161000",
+      "added_records": 2891843,
+      "total_records": 5751086,
+      "note": "incremental_merge_2024-02"
+    },
+    {
+      "snapshot_id": 8434092082335858772,
+      "operation": "append",
+      "committed_at": "2026-12-24T22:34:42.515000",
+      "added_records": 3428200,
+      "total_records": 9179286,
+      "note": "incremental_merge_2024-03"
+    },
+    {
+      "snapshot_id": 9115902777056039585,
+      "operation": "overwrite",
+      "committed_at": "2026-12-24T22:35:41.607000",
+      "added_records": 2891843,
+      "total_records": 9179286,
+      "note": "idempotent_backfill_2024-02"
+    },
+    {
+      "snapshot_id": 870688738125817194,
+      "operation": "append",
+      "committed_at": "2026-12-24T22:35:59.179000",
+      "added_records": 500,
+      "total_records": 9179786,
+      "note": "simulated_corrupted_batch_append (rolled back)"
+    },
+    {
+      "snapshot_id": 9115902777056039585,
+      "operation": "rollback_to_snapshot",
+      "committed_at": "2026-12-24T14:36:00+00:00",
+      "added_records": 0,
+      "total_records": 9179286,
+      "note": "rolled_back_from_870688738125817194_to_healthy_snapshot"
+    }
+  ],
+  "compaction": {
+    "files_before": 72,
+    "files_after": 2,
+    "query_sec_before": 2.0869,
+    "query_sec_after": 0.7704,
+    "speedup": 2.71
+  },
+  "schema_evolution": {
+    "added_column": "tip_tier",
+    "before_columns": [
+      "trip_key",
+      "pickup_month",
+      "pickup_hour",
+      "VendorID",
+      "tpep_pickup_datetime",
+      "tpep_dropoff_datetime",
+      "trip_duration_min",
+      "passenger_count",
+      "trip_distance",
+      "RatecodeID",
+      "PULocationID",
+      "DOLocationID",
+      "pu_borough",
+      "pu_zone",
+      "do_borough",
+      "do_zone",
+      "payment_type",
+      "fare_amount",
+      "tip_amount",
+      "tolls_amount",
+      "total_amount",
+      "tip_pct",
+      "source_month",
+      "ingested_at"
+    ],
+    "after_columns": [
+      "trip_key",
+      "pickup_month",
+      "pickup_hour",
+      "VendorID",
+      "tpep_pickup_datetime",
+      "tpep_dropoff_datetime",
+      "trip_duration_min",
+      "passenger_count",
+      "trip_distance",
+      "RatecodeID",
+      "PULocationID",
+      "DOLocationID",
+      "pu_borough",
+      "pu_zone",
+      "do_borough",
+      "do_zone",
+      "payment_type",
+      "fare_amount",
+      "tip_amount",
+      "tolls_amount",
+      "total_amount",
+      "tip_pct",
+      "source_month",
+      "ingested_at",
+      "tip_tier"
+    ],
+    "verified": true
+  },
+  "time_travel": {
+    "good_snapshot_id": 9115902777056039585,
+    "corrupted_snapshot_id": 870688738125817194,
+    "corrupted_row_count": 9179786,
+    "rolled_back_row_count": 9179286,
+    "verified": true
+  }
+}

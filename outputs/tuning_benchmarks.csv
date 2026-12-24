@@ -1,0 +1,9 @@
+experiment_group,variant,elapsed_sec,rows_processed,files_scanned,speedup_vs_baseline,notes
+skew_dim_join,baseline_sort_merge_join,4.6115,9179286,11,1.0,"autoBroadcast=-1, AQE off; full shuffle SortMergeJoin on skewed PULocationID"
+skew_dim_join,opt_broadcast_hash_join,1.5858,9179286,11,2.91,BroadcastHashJoin on 265-row dim_taxi_zones; eliminates fact-side shuffle
+skew_salted_join,baseline_skewed_shuffle_join,7.3128,9179286,11,1.0,Unsalted SortMergeJoin on 90%-skewed Manhattan key x 16 fare bands (1 straggler task)
+skew_salted_join,opt_salted_skew_join_8_buckets,6.0637,9179286,11,1.21,8-bucket salted SortMergeJoin splitting Manhattan hotspot across parallel cores
+partition_column_pruning,baseline_full_scan_all_cols,2.5581,9554778,14,1.0,Non-pushdown date_format() filter scanning all 3 months and wide column set
+partition_column_pruning,opt_partition_and_column_pruning,0.5525,3007533,3,4.63,Iceberg months(tpep_pickup_datetime) partition pruning (2024-02 only) + 3-column projection
+small_file_compaction,baseline_fragmented_small_files,2.0869,2891854,72,1.0,Fragmented Iceberg partition with 72 small Parquet files
+small_file_compaction,opt_iceberg_rewrite_data_files,0.7704,2891854,2,2.71,After Iceberg binpack rewrite_data_files: 72 -> 2 files

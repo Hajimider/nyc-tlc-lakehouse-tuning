@@ -1,0 +1,13 @@
+# Example crontab entries for nyc-tlc-lakehouse-tuning (all times UTC)
+# Install with: crontab -e
+# Replace /opt/nyc-tlc-lakehouse-tuning with your deployment directory.
+
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Full pipeline refresh (Bronze -> Silver MERGE INTO -> Gold -> Iceberg ops -> benchmarks/run_tuning_bench.py)
+# Runs on the 5th day of each month at 02:30 UTC
+30 2 5 * * cd /opt/nyc-tlc-lakehouse-tuning && RUN_MODE=full ./scripts/run_lakehouse_batch.sh >> /opt/nyc-tlc-lakehouse-tuning/logs/cron.log 2>&1
+
+# Weekly benchmark + compaction regression against existing Iceberg warehouse (Sunday 04:00 UTC)
+# 0 4 * * 0 cd /opt/nyc-tlc-lakehouse-tuning && RUN_MODE=benchmarks ./scripts/run_lakehouse_batch.sh >> /opt/nyc-tlc-lakehouse-tuning/logs/cron_bench.log 2>&1

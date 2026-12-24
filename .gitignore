@@ -1,0 +1,35 @@
+# Raw data and local Iceberg / Spark warehouse (never commit)
+data/raw/
+data/iceberg_warehouse/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Environment and secrets
+.env
+.env.local
+
+# Python & tooling caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Note: keep outputs/ static summaries tracked so dashboard.py runs without Spark
+!outputs/
+!outputs/*.json
+!outputs/*.csv
+
+# JVM crash logs
+hs_err_pid*.log
+replay_pid*.log

@@ -1,0 +1,6 @@
+rule_name,rejected_rows,rejected_share,description
+invalid_trip_distance,204096,0.021361,"Trip distance <= 0, null, or extreme outlier > 200 miles"
+non_positive_fare_or_total,139596,0.01461,"Fare amount <= 0, null fare, or negative/null total_amount"
+unknown_or_missing_pickup_zone,31435,0.00329,Missing PULocationID or mapped to Unknown/N/A taxi zone (e.g. 264/265)
+invalid_trip_time_or_window,364,3.8e-05,Dropoff <= pickup timestamp or pickup outside 2024-01-01 to 2024-03-31
+duplicate_trip_record,1,0.0,Exact duplicate trip_key detected within source monthly batch

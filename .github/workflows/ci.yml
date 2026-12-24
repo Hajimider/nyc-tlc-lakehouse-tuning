@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  lint-demo-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Cache and download Apache Iceberg Spark runtime JAR
+        env:
+          ICEBERG_JAR: ${{ runner.temp }}/iceberg-spark-runtime-3.5_2.12-1.6.1.jar
+        run: |
+          if [ ! -f "$ICEBERG_JAR" ]; then
+            curl -fSL -o "$ICEBERG_JAR" \
+              "https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.5_2.12/1.6.1/iceberg-spark-runtime-3.5_2.12-1.6.1.jar"
+          fi
+          echo "ICEBERG_JAR_PATH=$ICEBERG_JAR" >> "$GITHUB_ENV"
+
+      - name: Lint with Ruff
+        run: ruff check .
+
+      - name: Run end-to-end Lakehouse pipeline in --demo mode
+        run: |
+          python run_pipeline.py --demo \
+            --data-dir "${{ runner.temp }}/demo_raw" \
+            --warehouse-dir "${{ runner.temp }}/demo_warehouse" \
+            --output-dir "${{ runner.temp }}/demo_outputs" \
+            --demo-rows-per-month 3000 \
+            --small-files 24
+
+      - name: Run pytest test suite
+        run: pytest -q
