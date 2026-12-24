@@ -519,30 +519,186 @@ def page_tuning() -> None:
     else:
         st.warning("缺少 `outputs/tuning_benchmarks.csv`。", icon=":material/warning:")
 
-    st.subheader(":material/account_tree: 物理执行计划关键算子摘要")
+    st.subheader(":material/compare_arrows: 优化前后对照说明")
+    group_labels = {
+        "skew_dim_join": "维表关联（Broadcast Join）",
+        "skew_salted_join": "热点倾斜（8 桶加盐 Join）",
+        "partition_column_pruning": "分区与列裁剪",
+        "small_file_compaction": "小文件合并（Compaction）",
+    }
+    variant_meta = {
+        "baseline_sort_merge_join": {
+            "title": "优化前：普通 SortMergeJoin",
+            "tag": "瓶颈：大表触发全量 Shuffle 与排序",
+            "steps": "1. 对 918 万行事实表按区域 ID 执行 Shuffle 与排序\n2. 对 265 行维表执行 Shuffle 与排序\n3. 两侧归并关联后进行区域汇总",
+            "takeaway": "维表仅 265 行，却与千万级事实表一同执行全量 Shuffle 与排序。",
+        },
+        "opt_broadcast_hash_join": {
+            "title": "优化后：广播哈希 Join（Broadcast）",
+            "tag": "改进：消除事实表 Shuffle",
+            "steps": "1. 将 265 行维表广播至各执行线程内存\n2. 事实表原地扫描，查询内存哈希表完成关联\n3. 仅对汇总后的少量分区结果执行聚合",
+            "takeaway": "事实表无需 Shuffle 与排序，耗时从 4.61s 降至 1.59s（2.91x）。",
+        },
+        "baseline_skewed_shuffle_join": {
+            "title": "优化前：未加盐普通 Join",
+            "tag": "瓶颈：单分区承担 90.21% 热点数据",
+            "steps": "1. 订单按行政区直接执行哈希分区\n2. 曼哈顿占比 90.21%，集中进入同一任务\n3. 其余任务提前完成等待，形成长尾耗时",
+            "takeaway": "数据分布高度倾斜，并行计算资源无法充分利用。",
+        },
+        "opt_salted_skew_join_8_buckets": {
+            "title": "优化后：8 桶加盐 Join",
+            "tag": "改进：热点拆分为 8 份并行处理",
+            "steps": "1. 为事实表的行政区关联键附加 0–7 哈希盐值\n2. 将价格区间维表按盐值复制 8 份\n3. 热点数据分散至多个并行任务计算",
+            "takeaway": "缓解了单分区长尾；单机 4 核下提速 1.21x，多节点集群收益通常更明显。",
+        },
+        "baseline_full_scan_all_cols": {
+            "title": "优化前：函数过滤与全列读取",
+            "tag": "瓶颈：分区裁剪失效且读取多余字段",
+            "steps": "1. 对时间列使用 date_format() 过滤月份\n2. 无法下推至 Iceberg 分区元数据，扫描 Q1 全部 14 个文件\n3. 读取 12 个宽列，包含聚合未使用的字段",
+            "takeaway": "非 SARGable 函数条件破坏下推机制，分区无法跳过无关月份。",
+        },
+        "opt_partition_and_column_pruning": {
+            "title": "优化后：隐藏分区与列裁剪",
+            "tag": "改进：跳过 79% 无关文件与多余列",
+            "steps": "1. 改为时间范围条件，仅命中 2024-02 分区（3 个文件）\n2. 利用 Parquet 列存仅读取必需的 3 个字段\n3. 跳过 1 月与 3 月共 11 个无关文件",
+            "takeaway": "扫描行数从 955 万降至 301 万，文件数从 14 降至 3（4.63x）。",
+        },
+        "baseline_fragmented_small_files": {
+            "title": "优化前：72 个碎片小文件",
+            "tag": "瓶颈：小文件 I/O 与元数据开销过高",
+            "steps": "1. 高频小批次写入产生 72 个 Parquet 小文件\n2. 查询需逐一读取元数据、打开并解析 72 个文件\n3. 大量耗时集中在任务调度与 Footer 解析",
+            "takeaway": "数据总量相同（289 万行），碎片文件越多查询越慢。",
+        },
+        "opt_iceberg_rewrite_data_files": {
+            "title": "优化后：Compaction 合并为 2 个文件",
+            "tag": "改进：文件数减少 97.2%",
+            "steps": "1. 执行 Iceberg 原生 rewrite_data_files（binpack）\n2. 将 72 个小文件合并为 2 个大文件并原子切换快照\n3. 保持查询 SQL 不变，减少文件打开与扫描开销",
+            "takeaway": "仅规整底层文件布局，查询耗时从 2.09s 降至 0.77s（2.71x）。",
+        },
+    }
+
     if isinstance(plans, list) and plans:
         groups = list(dict.fromkeys(str(item.get("experiment_group", "未分组")) for item in plans))
         selected_group = st.pills(
-            "选择实验组查看 EXPLAIN 摘要",
+            "选择实验组查看优化前后对比",
             options=groups,
             default=groups[0],
+            format_func=lambda g: group_labels.get(g, g),
             key="tuning_plan_group",
         )
         matched = [item for item in plans if str(item.get("experiment_group", "")) == selected_group]
         if not matched:
-            st.info("该实验组暂无执行计划记录。", icon=":material/info:")
+            st.info("该实验组暂无对比记录。", icon=":material/info:")
         else:
+            # Summary metric strip for the selected group
+            base_item = matched[0]
+            opt_item = matched[-1] if len(matched) > 1 else None
+            base_row = (
+                bench_df[bench_df["variant"] == base_item.get("variant")].iloc[0]
+                if bench_df is not None and not bench_df[bench_df["variant"] == base_item.get("variant")].empty
+                else None
+            )
+            opt_row = (
+                bench_df[bench_df["variant"] == opt_item.get("variant")].iloc[0]
+                if opt_item is not None
+                and bench_df is not None
+                and not bench_df[bench_df["variant"] == opt_item.get("variant")].empty
+                else None
+            )
+            if base_row is not None and opt_row is not None:
+                b_sec, o_sec = float(base_row["elapsed_sec"]), float(opt_row["elapsed_sec"])
+                speedup = float(opt_row["speedup_vs_baseline"])
+                b_files, o_files = int(base_row["files_scanned"]), int(opt_row["files_scanned"])
+                b_rows, o_rows = int(base_row["rows_processed"]), int(opt_row["rows_processed"])
+                with st.container(horizontal=True):
+                    st.metric(
+                        "查询耗时变化",
+                        f"{o_sec:.2f}s",
+                        delta=f"基线 {b_sec:.2f}s（{speedup:.2f}x）",
+                        border=True,
+                    )
+                    st.metric(
+                        "扫描文件数",
+                        f"{o_files} 个",
+                        delta=f"{o_files - b_files:+d} 个" if o_files != b_files else "无变化",
+                        delta_color="inverse" if o_files != b_files else "off",
+                        border=True,
+                    )
+                    st.metric(
+                        "扫描行数",
+                        _fmt_compact_number(o_rows),
+                        delta=(
+                            f"基线 {_fmt_compact_number(b_rows)}"
+                            if o_rows != b_rows
+                            else "数据量相同"
+                        ),
+                        delta_color="off",
+                        border=True,
+                    )
+
             plan_cols = st.columns(len(matched)) if len(matched) <= 3 else [st.container() for _ in matched]
             for col, item in zip(plan_cols, matched):
+                variant_name = str(item.get("variant", "—"))
+                meta = variant_meta.get(variant_name, {})
+                elapsed = item.get("elapsed_sec")
+                elapsed_text = f"{float(elapsed):.2f}s" if elapsed is not None else "—"
+                is_opt = not variant_name.startswith("baseline_")
                 with col, st.container(border=True):
-                    variant_name = item.get("variant", "—")
-                    elapsed = item.get("elapsed_sec")
-                    elapsed_text = f"{float(elapsed):.3f}s" if elapsed is not None else "—"
-                    st.markdown(f"**{variant_name}**　·　`{elapsed_text}`")
-                    key_op = item.get("key_operator", "—")
-                    st.badge(f"关键算子：{key_op}", icon=":material/memory:", color="blue")
-                    excerpt = item.get("plan_excerpt", "").strip()
-                    st.code(excerpt or "(无执行计划文本)", language="text")
+                    st.markdown(f"**{meta.get('title', variant_name)}**　·　`{elapsed_text}`")
+                    if meta.get("tag"):
+                        st.badge(
+                            meta["tag"],
+                            icon=":material/bolt:" if is_opt else ":material/hourglass_bottom:",
+                            color="green" if is_opt else "gray",
+                        )
+                    if meta.get("steps"):
+                        st.markdown("**执行流程**")
+                        st.info(meta["steps"])
+                    if meta.get("takeaway"):
+                        st.caption(f"结论：{meta['takeaway']}")
+
+            st.markdown("**四组实验对比汇总**")
+            summary_rows = [
+                {
+                    "优化场景": "维表关联",
+                    "解决的问题": "265 行维表与 918 万行事实表均触发全量 Shuffle 与排序",
+                    "优化动作": "小表广播至内存执行哈希关联（Broadcast）",
+                    "耗时变化": "4.61s → 1.59s",
+                    "提速": "2.91x",
+                },
+                {
+                    "优化场景": "热点数据倾斜",
+                    "解决的问题": "曼哈顿占比 90.21%，单分区任务形成长尾",
+                    "优化动作": "8 桶加盐打散关联键并行计算",
+                    "耗时变化": "7.31s → 6.06s",
+                    "提速": "1.21x",
+                },
+                {
+                    "优化场景": "分区与列裁剪",
+                    "解决的问题": "函数过滤导致扫描 Q1 全部 14 个文件与多余列",
+                    "优化动作": "按时间范围下推命中 2 月，仅读取 3 个必需列",
+                    "耗时变化": "2.56s → 0.55s",
+                    "提速": "4.63x",
+                },
+                {
+                    "优化场景": "小文件合并",
+                    "解决的问题": "72 个碎片小文件导致文件调度与解析开销偏高",
+                    "优化动作": "合并为 2 个大文件（文件数减少 97.2%）",
+                    "耗时变化": "2.09s → 0.77s",
+                    "提速": "2.71x",
+                },
+            ]
+            st.dataframe(
+                pd.DataFrame(summary_rows),
+                hide_index=True,
+                column_config={
+                    "优化场景": st.column_config.TextColumn("优化场景"),
+                    "解决的问题": st.column_config.TextColumn("基线瓶颈"),
+                    "优化动作": st.column_config.TextColumn("优化措施"),
+                    "耗时变化": st.column_config.TextColumn("耗时变化"),
+                    "提速": st.column_config.TextColumn("加速比"),
+                },
+            )
     else:
         st.warning("缺少 `outputs/tuning_explain_plans.json`。", icon=":material/warning:")
 

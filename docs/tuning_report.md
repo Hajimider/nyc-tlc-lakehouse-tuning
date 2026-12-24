@@ -72,7 +72,7 @@
 - **物理执行计划变化**：
   - 基线 `BatchScan` 下推栏仅显示 `[filters=tpep_pickup_datetime IS NOT NULL]`，`date_format()` 留在上层 `Filter` 算子中执行，Catalyst/Iceberg 无法把字符串函数反推回月分区，只能读完 3 个月共 14 个文件的 12 列。
   - 优化 `BatchScan` 下推栏直接显示 `[filters=tpep_pickup_datetime IS NOT NULL, tpep_pickup_datetime >= 1706745600000000, tpep_pickup_datetime < 1709251200000000]`（微秒时间戳分别对应 `2024-02-01T00:00:00Z` 和 `2024-03-01T00:00:00Z`），读取列数从 12 列降至 3 列，精准裁剪出 2 月对应的 3 个文件。
-- **常见坑**：在 SQL 里对分区时间列套用 `date_format()`、`year()`/`month()` 等非 SARGable 函数，会悄无声息地失效分区裁剪。查询应尽量写成开闭区间范围比较。
+- **常见问题**：在 SQL 中对分区时间列套用 `date_format()`、`year()`/`month()` 等非 SARGable 函数，会使分区裁剪静默失效。查询应优先写成开闭区间范围比较。
 
 ### 3.4 实验 4：小文件合并 Compaction（`small_file_compaction`）—— `2.71x`
 
@@ -82,7 +82,7 @@
   - 优化：调用 `CALL local.system.rewrite_data_files(table => ..., strategy => 'binpack', options => map('min-input-files', '2', 'target-file-size-bytes', '134217728'))`。
 - **实测结果**：文件数 `72` → `2`，查询耗时 `2.0869s` → `0.7704s`，加速比 **`2.71x`**。
 - **物理执行计划变化**：两者的执行计划树完全一致（`BatchScan` → Partial `HashAggregate` → `Exchange hashpartitioning(PULocationID, pickup_hour, 24)` → `AQEShuffleRead coalesced` → Final `HashAggregate`）。
-- **结论**：算子结构没有变化，说明 `2.71x` 加速全部来自存储层文件规整。文件数减少 97.2% 后，Iceberg Manifest 扫描、Spark FileScan Task 调度、OS/Hadoop 文件句柄打开及 Parquet Footer 解析开销都大幅下降。在对象存储（S3/OSS）上，由于每次 GET 请求都有数十毫秒首包延迟，小文件合并的收益通常会进一步放大。
+- **结论**：执行计划结构未变，`2.71x` 加速全部来自存储层文件规整。文件数减少 97.2% 后，Iceberg Manifest 扫描、Spark FileScan Task 调度、文件句柄打开及 Parquet Footer 解析开销均明显降低。在对象存储（S3/OSS）上，由于每次 GET 请求存在数十毫秒首包延迟，小文件合并的收益通常会进一步放大。
 
 ## 4. Iceberg v2 运维验证
 
