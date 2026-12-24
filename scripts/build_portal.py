@@ -2381,11 +2381,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             }),
             legend: {
               top: 0,
-              right: 0,
+              left: "center",
               textStyle: { color: COLORS.slateLight, fontSize: 11.5 },
               data: ["单区行程数", "累计占比 (%)"]
             },
-            grid: { left: 60, right: 56, top: 36, bottom: 96 },
+            grid: { left: 60, right: 56, top: 52, bottom: 96 },
             xAxis: {
               type: "category",
               data: labels,
