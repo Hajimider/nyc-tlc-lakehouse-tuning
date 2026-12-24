@@ -2647,10 +2647,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           }),
           legend: {
             top: 0,
-            right: 0,
+            left: "center",
             textStyle: { color: COLORS.slateLight, fontSize: 12 }
           },
-          grid: { left: 54, right: 56, top: 42, bottom: 32 },
+          grid: { left: 54, right: 56, top: 54, bottom: 32 },
           xAxis: {
             type: "category",
             data: ["Compaction 合并前", "Compaction 合并后"],
