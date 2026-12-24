@@ -9,8 +9,9 @@
 [![NYC TLC 2024 Q1](https://img.shields.io/badge/NYC%20TLC%202024%20Q1-9.55M%20Rows-0F5E9C)](outputs/lakehouse_summary.json)
 [![Pytest](https://img.shields.io/badge/Pytest-17%20passed-2EA043?logo=pytest&logoColor=white)](tests/)
 [![Ruff](https://img.shields.io/badge/Ruff-checked-261230?logo=ruff&logoColor=white)](pyproject.toml)
+[![Live Portal](https://img.shields.io/badge/Live%20Portal-GitHub%20Pages-222222?logo=githubpages&logoColor=white)](https://hajimider.github.io/nyc-tlc-lakehouse-tuning/)
 
-[静态门户](portal/index.html) · [结果速览](#结果速览) · [快速运行](#快速运行) · [静态门户视图](#静态门户视图) · [湖仓架构与质量门禁](#湖仓架构与质量门禁) · [调优实测与运维验证](#spark-sql-4-组调优实测) · [目录结构](#目录结构) · [局限](#局限) · [参考与数据来源](#参考与数据来源)
+[在线静态门户](https://hajimider.github.io/nyc-tlc-lakehouse-tuning/) · [结果速览](#结果速览) · [快速运行](#快速运行) · [静态门户视图](#静态门户视图) · [湖仓架构与质量门禁](#湖仓架构与质量门禁) · [调优实测与运维验证](#spark-sql-4-组调优实测) · [目录结构](#目录结构) · [局限](#局限) · [参考与数据来源](#参考与数据来源)
 
 </div>
 
@@ -18,7 +19,7 @@
 
 城市出行流水规模到千万级后，直接建表跑聚合通常会遇到三类实际障碍：地域高度集中让 Shuffle 任务出现长尾，对时间字段套用格式化函数会阻断分区裁剪，碎裂的 Parquet 小文件也会抬高元数据规划与读取开销。
 
-本项目基于 PySpark 3.5.9 与 Apache Iceberg 1.6.1（v2 表格式），在 NYC TLC 2024 Q1 官方 **9,554,778 行**黄色出租车 Parquet 数据上跑通 Bronze → Quarantine / Silver（`MERGE INTO`）→ Gold 流水线，记录了 4 组调优基准的物理执行计划对比与 4 项 Iceberg 运维验证结果。展示层提供零 Spark/Java 依赖的 Streamlit 看板与单文件 Apache ECharts 静态交互门户（[`portal/index.html`](portal/index.html)，由 [`scripts/build_portal.py`](scripts/build_portal.py) 编译），两者均直读 `outputs/` 静态产物。
+本项目基于 PySpark 3.5.9 与 Apache Iceberg 1.6.1（v2 表格式），在 NYC TLC 2024 Q1 官方 **9,554,778 行**黄色出租车 Parquet 数据上跑通 Bronze → Quarantine / Silver（`MERGE INTO`）→ Gold 流水线，记录了 4 组调优基准的物理执行计划对比与 4 项 Iceberg 运维验证结果。展示层提供零 Spark/Java 依赖的 Streamlit 看板与单文件 Apache ECharts 静态交互门户（[在线访问](https://hajimider.github.io/nyc-tlc-lakehouse-tuning/)，源码 [`portal/index.html`](portal/index.html)，由 [`scripts/build_portal.py`](scripts/build_portal.py) 编译），两者均直读 `outputs/` 静态产物。
 
 ![NYC TLC 湖仓与 Spark SQL 调优静态门户总览：规模指标、月度行程走势与热点上车区域帕累托](docs/portal_overview.png)
 
