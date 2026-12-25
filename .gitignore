@@ -25,7 +25,7 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Note: keep outputs/ static summaries tracked so dashboard.py runs without Spark
+# Note: keep outputs/ static summaries tracked so portal/ static portal runs without Spark
 !outputs/
 !outputs/*.json
 !outputs/*.csv

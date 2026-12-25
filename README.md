@@ -19,7 +19,7 @@
 
 城市出行流水规模到千万级后，直接建表跑聚合通常会遇到三类实际障碍：地域高度集中让 Shuffle 任务出现长尾，对时间字段套用格式化函数会阻断分区裁剪，碎裂的 Parquet 小文件也会抬高元数据规划与读取开销。
 
-本项目基于 PySpark 3.5.9 与 Apache Iceberg 1.6.1（v2 表格式），在 NYC TLC 2024 Q1 官方 **9,554,778 行**黄色出租车 Parquet 数据上跑通 Bronze → Quarantine / Silver（`MERGE INTO`）→ Gold 流水线，记录了 4 组调优基准的物理执行计划对比与 4 项 Iceberg 运维验证结果。展示层提供零 Spark/Java 依赖的 Streamlit 看板与单文件 Apache ECharts 静态交互门户（[在线访问](https://hajimider.github.io/nyc-tlc-lakehouse-tuning/)，源码 [`portal/index.html`](portal/index.html)，由 [`scripts/build_portal.py`](scripts/build_portal.py) 编译），两者均直读 `outputs/` 静态产物。
+本项目基于 PySpark 3.5.9 与 Apache Iceberg 1.6.1（v2 表格式），在 NYC TLC 2024 Q1 官方 **9,554,778 行**黄色出租车 Parquet 数据上跑通 Bronze → Quarantine / Silver（`MERGE INTO`）→ Gold 流水线，记录了 4 组调优基准的物理执行计划对比与 4 项 Iceberg 运维验证结果。展示层为单文件 Apache ECharts 静态交互门户（[在线访问](https://hajimider.github.io/nyc-tlc-lakehouse-tuning/)，源码 [`portal/index.html`](portal/index.html)，由 [`scripts/build_portal.py`](scripts/build_portal.py) 编译），零 Spark/Java 依赖，直读 `outputs/` 静态产物。
 
 ![NYC TLC 湖仓与 Spark SQL 调优静态门户总览：规模指标、月度行程走势与热点上车区域帕累托](docs/portal_overview.png)
 
@@ -53,10 +53,6 @@
 ```bash
 # 浏览器直接打开 portal/index.html，或重新编译门户
 python scripts/build_portal.py
-
-# 启动轻量 Streamlit 静态看板
-pip install streamlit altair pandas
-streamlit run dashboard.py
 ```
 
 <details>
@@ -139,7 +135,7 @@ flowchart LR
     OPS --> OUT
     GOLD --> OUT
     BENCH --> OUT
-    OUT --> DASH["Streamlit 看板 & ECharts 静态门户"]
+    OUT --> DASH["Apache ECharts 静态门户 (portal/)"]
 ```
 
 完整表结构、字段口径与 `outputs/` 文件契约见 [`docs/data_dictionary.md`](docs/data_dictionary.md)。
@@ -243,7 +239,6 @@ CALL local.system.rewrite_data_files(
 ```text
 nyc-tlc-lakehouse-tuning/
 ├── .github/workflows/ci.yml      # Ruff + --demo + pytest CI
-├── .streamlit/config.toml        # 看板主题配置
 ├── benchmarks/
 │   └── run_tuning_bench.py       # 4 组 Spark SQL 调优基准脚本
 ├── docs/
@@ -267,7 +262,6 @@ nyc-tlc-lakehouse-tuning/
 │   ├── pipeline.py               # Bronze / Quarantine / Silver / Gold 全链路
 │   └── spark_session.py          # Spark + Iceberg Catalog 初始化
 ├── tests/                        # 17 项单元与集成测试
-├── dashboard.py                  # 纯静态 Streamlit 4 页监控看板
 └── run_pipeline.py               # 流水线与基准统一 CLI 入口
 ```
 
@@ -282,5 +276,5 @@ nyc-tlc-lakehouse-tuning/
 
 - 主数据集：[NYC TLC Trip Record Data（Yellow Taxi 2024 Q1）](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)与官方 `taxi_zone_lookup.csv`
 - 核心引擎与表格式：[Apache Spark SQL](https://spark.apache.org/sql/) · [Apache Iceberg](https://iceberg.apache.org/)
-- 展示与工程工具：[Apache ECharts](https://echarts.apache.org/) · [Streamlit](https://streamlit.io/) · [Altair](https://altair-viz.github.io/) · [Pandas](https://pandas.pydata.org/)
+- 展示与工程工具：[Apache ECharts](https://echarts.apache.org/) · [Pandas](https://pandas.pydata.org/)
 - 仓库配套文档：[`docs/data_dictionary.md`](docs/data_dictionary.md) · [`docs/tuning_report.md`](docs/tuning_report.md)

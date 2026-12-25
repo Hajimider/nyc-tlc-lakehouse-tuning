@@ -113,7 +113,7 @@
 
 ## 5. `outputs/` 静态产物契约（共 8 个文件）
 
-`dashboard.py` 仅读取以下 8 个文件，不启动 SparkSession。
+静态门户（`portal/index.html`，由 `scripts/build_portal.py` 编译）仅读取以下 8 个文件，不启动 SparkSession。
 
 ### 5.1 `outputs/lakehouse_summary.json`
 
